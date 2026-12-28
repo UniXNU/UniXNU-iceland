@@ -317,15 +317,37 @@ int native_ufs_store_open(uint64_t blocks, uint64_t *first_lba, const char **why
     return 1;
 }
 
+static bool valid_store_read(uint64_t block, uint32_t count, const void *dst)
+{
+    return g_data_store_open && dst && count && block < g_data_store_sectors &&
+           count <= g_data_store_sectors - block;
+}
+
 int native_ufs_store_read(uint64_t block, uint32_t count, void *dst)
 {
-    if (!g_data_store_open || !dst || count == 0 || block >= g_data_store_sectors || count > g_data_store_sectors - block) {
-        return 0;
-    }
+    if (!valid_store_read(block, count, dst)) return 0;
     iceland_ufs_io_lock();
     int r = opd_ufs_unixnu_read(g_data_store_rel_lba + block, count, dst);
     iceland_ufs_io_unlock();
     return r == 0 ? 1 : 0;
+}
+
+// Match the store-relative ABI in RamBlock/NativeRamBlock.cpp.
+struct NativeUfsStoreRun { uint64_t rel; uint32_t blocks; void *dst; };
+
+int native_ufs_store_readv(const NativeUfsStoreRun *runs, uint32_t count)
+{
+    // Same upper bound as ShengUfs. Reject a bad batch before touching any buffer.
+    if (!runs || !count || count > 16) return 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!valid_store_read(runs[i].rel, runs[i].blocks, runs[i].dst)) return 0;
+    }
+    // Iceland shares a single UTRL slot with the heartbeat. Keep the scalar
+    // reader's lock boundaries and stop on the first failed transfer.
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!native_ufs_store_read(runs[i].rel, runs[i].blocks, runs[i].dst)) return 0;
+    }
+    return 1;
 }
 
 int native_ufs_store_write(uint64_t block, uint32_t count, const void *src)

@@ -107,6 +107,7 @@ findings = [
   "2026-12-01: 2 consecutive unmanned UEFI UFS 4.1 write/reset/readback rounds passed; non-destructive F2FS resize created 300.000 GiB sda16 unixnu partition (LBA 45801216..124444415).",
   "2026-12-02: Real-silicon verified on OPD2513 (full-6subsys-v15): IcelandUfs + IcelandSourceStorage mounted OS/SystemOS/App + persistent Data on sda16 and booted macOS 27.3 launchd/WindowServer cleanly.",
   "2026-12-05: Serialized UFS heartbeat flushes with iceland_ufs_io_lock, added iceland-ufs-part-read.patch for partition-backed firmware reads, and refactored build-iceland-source-storage.py to remove hardcoded workspace paths.",
+  "2026-12-27 Linux host tests with RamBlock 847e720 confirmed that the arm64e archive supplies native_ufs_store_readv. A mock reader checked 1 to 16 serialized runs, invalid later runs and all 136 failure positions. Device I/O and throughput remain untested for this change.",
 ]
 completion = ["Host: register, clock, link and SMMU facts match inventory.", "Reads: SCSI capacity, GPT and known blocks match.", "Writes/Persistence: bounded log region and persistent APFS Data survive reboot.", "Root: OS/SystemOS/App volumes mount and launchd starts."]
 limits = ["MCQ queue path remains disabled (legacy UTRD path used for Gunyah EL2 compatibility)."]

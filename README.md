@@ -103,6 +103,8 @@
 
 ### 安装与部署教程
 
+> [OPD2513 国行 16 GB + 512 GB 实机记录](evidence/opd2513-a36-26C5035r.md#zh) 涵盖不同的安卓槽位与分区布局、显示卡顿排查、双频 Wi-Fi 和视频解码验证，以及蓝牙键鼠的测试限制。
+
 #### 1. 准备设备与主机环境
 
 - **设备**：一加平板 3 Pro（`OPD2513`），已解锁 Bootloader；建议在 Android 侧安装 Root / KernelSU，并提前备份原厂 `boot_a`、`boot_b`、`init_boot` 分区镜像。
@@ -208,6 +210,8 @@ Thanks to the following open-source projects, organizations, and contributors wh
   - `blacktop/ipsw` (@blacktop): IPSW extraction and AEA decryption tooling
 
 ### Installation & Deployment Guide
+
+> [OPD2513 A.36 field notes (16 GB + 512 GB)](evidence/opd2513-a36-26C5035r.md#en) cover a different Android slot and partition layout, display freezes, dual-band Wi-Fi, video decoding and Bluetooth HID limitations.
 
 1. **Prerequisites & Companion Checkouts**
    - Unlock the bootloader on your OnePlus Pad 3 Pro (`OPD2513`) and back up stock `boot_a`, `boot_b`, and `init_boot` first. Root / KernelSU on Android is recommended for PC-free dual-boot switching.

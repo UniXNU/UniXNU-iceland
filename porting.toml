@@ -263,18 +263,19 @@ status = "implemented"
 components = ["XnuPrelink", "SoftwareAES", "AppleKeyStoreState"]
 paths = ["patches/**", "package/KeyStoreProbe.cpp", "package/SoftwareAesProbe.cpp", "package/software-aes-26C5035r.json"]
 inputs = ["Upstream macos-27.3-26C5035r profile (Mac17,11 / k114cap), bootimg v4 (page_size 4096, max-download-size 768 MiB), embedded ICELANDESP FAT32 volume, APFS data.dbr (UUID 0D5A03BA-A045-4978-B6C0-F38FEBD8EC96)."]
-configuration = ["board.toml [payload], [payload.adt], [payload.runtime]; 9 board patches in patches/xnu-12377/series; SoftwareAES + AppleKeyStoreState PAC bindings; Linux cross-compile arm64e + pure-Go blacktop/ipsw AEA decryption."]
+configuration = ["board.toml [payload], [payload.adt], [payload.runtime]; 16 board patches in patches/xnu-12377/series; SoftwareAES + AppleKeyStoreState PAC bindings; Linux cross-compile arm64e + pure-Go blacktop/ipsw AEA decryption."]
 procedure = ["./unixnu build kernel --out <out-dir> && build prelinked MH_FILESET boot.img"]
 findings = [
   "2026-12-01: Built 136 MiB full prelinked MH_FILESET kernel.macho on WSL2 Linux with zero unresolved symbols; decrypted all IPSW DMGs with 100% SHA-256 match and generated verified data.dbr (UUID 0D5A03BA-A045-4978-B6C0-F38FEBD8EC96).",
   "2026-12-04: Completed 9-patch xnu-12377 series covering UFS/PAC/PSCI, 4K 39-bit VA, early panic diagnostics, Darwin 26 lockdown sysctl, block descriptor PAC, arm64e PTMF workloop, UFS partition reads, Wi-Fi association events, and Normal-NC Wi-Fi DMA; prelinked KeyStoreProbe and SoftwareAesProbe against 26C5035r.",
+  "2026-12-27: Applied all 195 patches to XNU ac9718fb on Linux with UniXNU fed8ee0a, iceland 38dd2116 plus these changes and the reconstructed Lolip-Box/UniXNU-sm8850-common 9c34018f. Verified that the shared Wi-Fi diff is present. No boot test.",
 ]
 completion = ["Kernel and prelink succeed cleanly, payload contains all declared inputs, and boot image matches OPD2513 bootimg v4 format."]
 limits = ["End-to-end one-shot scripts/package.sh release automation is not yet wrapped for iceland."]
 next_action = ["Add an end-to-end source packaging script once companion uefi-iceland and UniXNU-sm8850-common repos are published."]
 evidence = [
   { kind = "source", reference = "configs/iceland_macos_defconfig", result = "Bound APFS Data seed UUID 0D5A03BA-A045-4978-B6C0-F38FEBD8EC96 and enabled source storage, legacy display, and Adreno 840 archives." },
-  { kind = "source", reference = "patches/xnu-12377/series", result = "9-patch SM8850P OPD2513 XNU 12377 series cleanly ordered for arm64e macOS 27.3." },
+  { kind = "source", reference = "patches/xnu-12377/series", result = "16 board patches follow the shared XNU 12377 series. UniXNU supplies Wi-Fi association events, CCIDX decoding and timebase revalidation." },
   { kind = "source", reference = "package/KeyStoreProbe.cpp", result = "AppleKeyStoreState runtime probe prelinked into libNativeLegacyDisplay.late.a." },
   { kind = "source", reference = "package/SoftwareAesProbe.cpp", result = "26C5035r IOAESAccelerator PAC-bound SoftwareAES probe." },
 ]

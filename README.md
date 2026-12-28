@@ -27,9 +27,9 @@
 
 ### 目前已实现与最新改动
 
-- **内存与 XNU 12377 补丁（`series` 共 18 个激活补丁）**
+- **内存与 XNU 12377 补丁（`series` 共 16 个板级补丁）**
   - 新增 `iceland-vm16k.patch`（配合 `uefi-iceland` 完整 16 GB 内存映射与 `ICELAND_VM16K=1`），将 macOS 可用内存提升至约 `15 GiB`。
-  - 新增 `iceland-ccidx-cache-info.patch`（CCIDX 缓存信息）、`iceland-edge-prefer-p-cluster.patch`（交互调度优先 P 核）、`iceland-armv8-crypto-ext.patch`（ARMv8 加密扩展）。
+  - 新增 `iceland-edge-prefer-p-cluster.patch`（交互调度优先 P 核）、`iceland-armv8-crypto-ext.patch`（ARMv8 加密扩展）。
   - 保留原有 4K 39-bit VA、EL1 5 组 PAC、`arm64e` PTMF WorkLoop、Block Descriptor PAC、动态 `unixnu` GPT、Slot B 切回 Android、平台休眠、低电量模式、关机 watchdog 修复及 `rawdump` 持久日志。
 - **显示、4 层硬件合成与多档动态刷新率（DFPS）**
   - `IcelandDpuDirect.cpp` 与 `NativeLegacyDisplay.cpp` 补齐 DPU 13.0 **4 层硬件合成**与 UBWC 6.0 零拷贝直扫，支持 **60 / 90 / 120 / 144 Hz** 实时动态刷新率切换，可通过 `IcelandBacklight.cpp`（`dpu-dfps-set`）及平板控制台直接调节。
@@ -74,7 +74,7 @@
 | 子系统 | 状态 | 核心进展 |
 | --- | --- | --- |
 | 存储 | `device-verified` | SM8850P UFS 4.1，300 GiB `sda20 unixnu` 动态 GPT、持久 APFS 数据卷、Slot B 回切 |
-| 内存与内核 | `device-verified` | 16 GB 完整内存映射 + `iceland-vm16k.patch`（约 `15 GiB` 可用）、18 个 XNU 12377 补丁 |
+| 内存与内核 | `device-verified` | 16 GB 完整内存映射 + `iceland-vm16k.patch`（约 `15 GiB` 可用）、16 个板级 XNU 12377 补丁 |
 | 显卡（GPU） | `device-verified` | Adreno 840 内核驱动 + 纯 `UniXNU/NativeMetal`（`AGXAccelerator`）、DCVS 与温控曲线 |
 | 显示与外接 | `device-verified` | 3392×2400 DPU 13.0 **4 层硬件合成 + UBWC 6.0 直扫** + **60/90/120/144 Hz DFPS** + 双 `KTZ8869` 背光 + USB-C DP |
 | 输入与 USB | `device-verified` | `NT36536` 120 Hz 触控 + `MTCompactV7` 触控板 + DWC3 `AppleUSBXDCI`/`AppleUSBXHCI` |
@@ -93,7 +93,7 @@
 | `feeds.toml` | SoC 源定义（`sm8850` 指向本地 `../UniXNU-sm8850-common`） |
 | `configs/iceland_macos_defconfig` | 面向 `macos-27.3-26C5035r` 的内核默认配置（含 `ICELAND_VM16K=1`） |
 | `dts/iceland.dts` | OPD2513 16 GB 内存分段、保留内存与外设设备树 |
-| `patches/xnu-12377/` | 板级 XNU 12377 补丁（`series` 激活 18 个） |
+| `patches/xnu-12377/` | 板级 XNU 12377 补丁（`series` 激活 16 个） |
 | `scripts/` | 便携式 UniXNU 归档构建封装脚本（`build-iceland-*.py`） |
 | `package/` | 板级内核驱动（`acm/`、`adreno840/`、`audio/`、`bluetooth/`、`camera/`、`common/`、`dp/`、`power/`、`touch/`、`usb/`、`video/`、`wifi/`）与 ABI 元数据 |
 | `tools/` | 平板端 macOS 配套工具纯源码（`PadMonitor`、`PadAudio`、`PadFpsHud`、`PadSwitchAndroid`） |
@@ -108,7 +108,7 @@
 - **设备**：一加平板 3 Pro（`OPD2513`），已解锁 Bootloader；建议在 Android 侧安装 Root / KernelSU，并提前备份原厂 `boot_a`、`boot_b`、`init_boot` 分区镜像。
 - **主机**：Linux 或 Windows + WSL2，安装 `adb`、`fastboot`、Python 3、Git 及 UniXNU 所需交叉编译工具链，准备对应版本的 **macOS 27.3（`26C5035r`）IPSW**。
 - **拉取同级关联仓库**（放在同一上级目录，如 `checkouts/`）：
-  - `UniXNU`（上游构建系统、系统配置与核心组件）
+  - `UniXNU`（上游构建系统、系统配置与核心组件）。请使用通用 XNU 补丁序列已包含 `native-wifi-association-event.patch`、`arm64-ccidx-cache-info.patch` 和 `cshash-timebase-fixup-revalidation.patch` 的版本（已在 `fed8ee0a` 验证补丁顺序）。
   - `UniXNU-iceland`（本仓库）
   - `UniXNU-sm8850-common`（SM8850P SoC 定义与补丁）
   - `UniXNU-sheng`（共享高通 GENI / GLINK / AudioReach / DWC3 / Wi-Fi / 蓝牙源码）
@@ -183,7 +183,7 @@ Source-only UniXNU Format 2 device repository for **OnePlus Pad 3 Pro** (`OPD251
 
 ### Implemented & Recent Updates
 
-- **Memory & XNU 12377 Patches (18 active in `series`)**: Added `iceland-vm16k.patch` (`ICELAND_VM16K=1`, ~`15 GiB` usable with `uefi-iceland`), `iceland-ccidx-cache-info.patch`, `iceland-edge-prefer-p-cluster.patch`, and `iceland-armv8-crypto-ext.patch` alongside the existing 4K 39-bit VA, PAC, dynamic `unixnu` GPT, Slot B switch, sleep, and shutdown patches.
+- **Memory & XNU 12377 Patches (16 active board patches in `series`)**: Added `iceland-vm16k.patch` (`ICELAND_VM16K=1`, ~`15 GiB` usable with `uefi-iceland`), `iceland-edge-prefer-p-cluster.patch`, and `iceland-armv8-crypto-ext.patch` alongside the existing 4K 39-bit VA, PAC, dynamic `unixnu` GPT, Slot B switch, sleep, and shutdown patches.
 - **Display & DFPS**: Added DPU 13.0 **4-layer hardware composition**, UBWC 6.0 direct scanout, and live **60 / 90 / 120 / 144 Hz** DFPS switching (`dpu-dfps-set` in `IcelandBacklight.cpp`), plus USB-C DisplayPort and dual `KTZ8869` backlight.
 - **CPU/GPU DVFS, Thermal & Power**: Reworked CPU/GPU DVFS and thermal curves (`IcelandCpuFreqProbe.cpp`, `IcelandGpuPower.cpp`) with **4 performance modes** (`perf-mode`) and **thermal unlock** (`thermal-unlock`); fixed boot and wake-from-sleep power spikes; exposed `PerfMode`, `ThermalUnlock`, `PsciIdleTotal`, `PsciIdleFails`, `SleepPsciEntries`, and `SleepPsciDepth` telemetry in `IcelandBatteryProbe.cpp`.
 - **Companion Tools (`tools/`)**: Added pure source for `PadMonitor` (control panel for perf modes, thermal unlock, 60/90/120/144 Hz DFPS, live telemetry, and audio EQ), `PadAudio` (CoreAudio EQ plugin), `PadFpsHud` (FPS overlay), and `PadSwitchAndroid` (one-click reboot to Android Slot B).
@@ -213,6 +213,7 @@ Thanks to the following open-source projects, organizations, and contributors wh
    - Unlock the bootloader on your OnePlus Pad 3 Pro (`OPD2513`) and back up stock `boot_a`, `boot_b`, and `init_boot` first. Root / KernelSU on Android is recommended for PC-free dual-boot switching.
    - Prepare a Linux or Windows + WSL2 host with `adb`, `fastboot`, Python 3, Git, the UniXNU toolchain, and a **macOS 27.3 (`26C5035r`) IPSW**.
    - Place companion repositories side-by-side under the same parent directory (e.g., `checkouts/`): `UniXNU`, `UniXNU-iceland`, `UniXNU-sm8850-common`, `UniXNU-sheng`, `NativeMetal` (`iceland/a840-main`), and `uefi-iceland` (`iceland`).
+   - Use a UniXNU revision whose shared XNU series includes `native-wifi-association-event.patch`, `arm64-ccidx-cache-info.patch` and `cshash-timebase-fixup-revalidation.patch`. The patch order was tested with `fed8ee0a`.
 2. **Extract Local Proprietary Firmware (Never Commit to Git)**
    - Extract device blobs per [proprietary-files.txt](proprietary-files.txt) into your local workspace: `ICELAND_GPU_FW_DIR` (`gen80200_{gmu.bin,sqe.fw,aqe.fw,zap.mbn}`) and `<workspace>/inputs/touch-fw/FW_NT36536_HUAXING.img`.
 3. **Prepare UFS Dual-Boot Partition & macOS Volumes**

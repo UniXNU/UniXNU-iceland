@@ -548,6 +548,12 @@ iceland_camera_info(uint64_t out[8])
 	lck_mtx_unlock(&svc_lock);
 }
 
+const uint8_t *
+iceland_camera_buf_ptr(uint32_t idx)
+{
+	return idx < svc.nbufs ? cam_buffer(idx) : NULL;
+}
+
 /* a line of the userland's in the kernel log (at most 20 a second); kind SVC_NOTE_OPEN is the user client's own */
 #define SVC_NOTE_OPEN           ~0ull
 #define SVC_NOTE_GIVES          ~1ull           /* a: 0 the stop call, 1 the close, 2 a termination, 3 the release */

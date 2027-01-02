@@ -37,13 +37,14 @@ evidence = [
 id = "firmware"
 status = "implemented"
 components = ["DarwinBoot", "GopFramebuffer"]
-paths = ["proprietary-files.txt"]
+paths = ["proprietary-files.txt", "scripts/check-iceland-firmware.py"]
 inputs = ["Mu-Silicium KaanapaliPkg + OPD2513 live memory map (16 GB RAM, cont_splash_region 0xfc800000 / 43 MiB, 3392x2400) + UniXNUPkg AdvancedLogDxe + Opd2513UfsLogDxe."]
 configuration = ["Platforms/OnePlus/icelandPkg/iceland.dsc, iceland.fdf, Resources/Configs/iceland.toml; LibraryClasses.common.UEFI_DRIVER bound to BaseDebugLibAdvancedLogger so DarwinBoot.efi logs into rawdump; OPD2513_ENABLE_GUNYAH_WDT=0 (PSCI reset used instead); proprietary firmware cataloged in proprietary-files.txt without committing blobs."]
 procedure = ["./unixnu build package && ./unixnu build firmware && probes/ufs_log_loop.py loop"]
 findings = [
   "2026-12-01: SILICIUM_UEFI.fd boots live on OPD2513 via Android v4 boot.img; captured 650-line DARWINBOOT handoff log (CurrentEL 1, ID_AA64MMFR0_EL1 0x2100122100001024 4 KiB granule supported, kernel va 0xFFFFFFF007004000 pa 0x8C0004000, 6 GiB owned window, 3392x2400 @ 0xFC800000); confirmed Gunyah WDT bite routes into Qualcomm 900E on OnePlus XBL so WDT is disabled in favor of PSCI SYSTEM_RESET.",
   "2026-12-07: Expanded proprietary-files.txt to document all local-only GPU, Touch, Wi-Fi, Bluetooth, and ADSP firmware paths extracted from stock OPD2513 while keeping zero binary blobs in Git.",
+  "2026-12-27: The A.36 stock partitions place the NT36536 image under odm/firmware/tp/25926. The complete file is 258256 bytes. Removing its 0x50-byte header once gives the 258176-byte payload recorded in full-6subsys-v15-boot.log.",
 ]
 completion = ["Firmware image builds, enters UniXNU, publishes the framebuffer, logs DarwinBoot handoff via UFS/QR, and preserves documented memory reservations."]
 limits = ["UEFI repository uefi-iceland is currently local pending separate publication."]
@@ -177,6 +178,7 @@ procedure = ["Real-device full-6subsys-v13 & full-6subsys-v15 unattended boots o
 findings = [
   "2026-12-02: Real-silicon verified on OPD2513 (full-6subsys-v13 & v15): Adreno 840 KMD passed 34/34 submissions (chip_id=0x44050a31, gmu=0x50030027, slices=0x7, zap auth=0), published AGXAccelerator (MetalPluginName=NativeAdrenoMetal); macOS 27.3 WindowServer and Installer Progress rendered through NativeAdrenoMetal.bundle and retired fence=7 cleanly (sub=7 ret=7, opens=5, grants=3, zero hangs/faults, zero Vulkan/Turnip/LLVM).",
   "2026-12-06: Added level gpuIrq storm guard, Adreno 840 DCVS + TSENS awareness, A840 coherence probe, dynamic GPU DDR BW scaling + 160 MHz desktop idle power-save, and 45s boot boost before idle power-save in package/adreno840/IcelandGpuPower.cpp.",
+  "2026-12-27: Checked all four gen80200 files in the OPD2513 A.36 vendor partition against the SHA-256 values in the Adreno builder. The read-only firmware check reuses those values for extracted partitions and local build inputs.",
 ]
 completion = ["GPU submissions complete, mapping/fence handling is correct, DCVS/idle power management works, and macOS WindowServer/NativeMetal renders smoothly."]
 limits = ["Extended interactive desktop GMEM tile-mode tuning and PR #69 A840 regression isolation remain tracked in the companion NativeMetal repo."]

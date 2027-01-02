@@ -134,8 +134,10 @@
 按 [proprietary-files.txt](proprietary-files.txt) 从你自己的设备原厂分区提取所需闭源固件，放到本地工作目录（切勿提交到 Git）：
 
 - GPU 固件目录 `ICELAND_GPU_FW_DIR`（默认 `<workspace>/inputs/gpu-fw`）：`gen80200_{gmu.bin,sqe.fw,aqe.fw,zap.mbn}`
-- 触控固件：`<workspace>/inputs/touch-fw/FW_NT36536_HUAXING.img`
+- 触控固件：`<workspace>/inputs/touch-fw/FW_NT36536_HUAXING.img`。国行 A.36 的原文件位于 `odm/firmware/tp/25926/`。请保留开头的 0x50 字节，构建脚本会移除文件头。
 - 可选环境变量覆盖：`ICELAND_MACOS_SDK`、`ICELAND_ATH12K_OBJS_DIR`、`UNIXNU_OUT`
+
+在本仓库运行 `python3 scripts/check-iceland-firmware.py` 可在编译前核对以上五个文件的 SHA-256。加上 `--stock-root <目录>` 可直接检查已提取的 `vendor/` 和 `odm/`。该命令只读，校验基准为 `OPD2513_16.0.10.500(CN01)`，不覆盖运行时加载的固件。
 
 #### 3. 准备 UFS 双系统分区与 macOS 系统卷
 
@@ -237,7 +239,8 @@ Thanks to the following open-source projects, organizations, and contributors wh
    - Prepare a Linux or Windows + WSL2 host with `adb`, `fastboot`, Python 3, Git, the UniXNU toolchain, and a **macOS 27.3 (`26C5035r`) IPSW**.
    - Place companion repositories side-by-side under the same parent directory (e.g., `checkouts/`): `UniXNU`, `UniXNU-iceland`, `UniXNU-sm8850-common`, `UniXNU-sheng`, `NativeMetal` (`iceland/a840-main`), and `uefi-iceland` (`iceland`).
 2. **Extract Local Proprietary Firmware (Never Commit to Git)**
-   - Extract device blobs per [proprietary-files.txt](proprietary-files.txt) into your local workspace: `ICELAND_GPU_FW_DIR` (`gen80200_{gmu.bin,sqe.fw,aqe.fw,zap.mbn}`) and `<workspace>/inputs/touch-fw/FW_NT36536_HUAXING.img`.
+   - Extract device blobs per [proprietary-files.txt](proprietary-files.txt) into your local workspace: `ICELAND_GPU_FW_DIR` (`gen80200_{gmu.bin,sqe.fw,aqe.fw,zap.mbn}`) and `<workspace>/inputs/touch-fw/FW_NT36536_HUAXING.img`. For CN A.36, take the touch image from `odm/firmware/tp/25926/` and keep its 0x50-byte header. The builder removes it.
+   - Run `python3 scripts/check-iceland-firmware.py` from this repository to check all five SHA-256 digests before compiling. Pass `--stock-root <dir>` to check extracted `vendor/` and `odm/` directories directly. This read-only check targets `OPD2513_16.0.10.500(CN01)` and excludes runtime firmware.
 3. **Prepare UFS Dual-Boot Partition & macOS Volumes**
    - Provision a dedicated `unixnu` partition on UFS 4.1 (reference layout: `sda20`, ~`300 GiB`; located dynamically by name via `iceland-dynamic-unixnu-gpt.patch`).
    - Deploy `macos-27.3-26C5035r` (`OS`/`SystemOS`/`App` + persistent APFS `Data`) and userland `NativeAdrenoMetal.bundle` using the `UniXNU` tooling.

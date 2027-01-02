@@ -807,15 +807,36 @@ static AudioDeviceID findShengDevice(void) {
 @property (assign) NSInteger bandIndex;
 @end
 @implementation PadEqFader
-- (void)setVal:(double)v { _val = fmax(_minVal, fmin(_maxVal, v)); [self setNeedsDisplay:YES]; }
-- (void)setDimmed:(BOOL)d { _dimmed = d; [self setNeedsDisplay:YES]; }
+- (void)setVal:(double)v {
+    double clamped = fmax(_minVal, fmin(_maxVal, v));
+    if (fabs(clamped - _val) < 1e-6) return;
+    _val = clamped;
+    [self setNeedsDisplay:YES];
+}
+- (void)setDimmed:(BOOL)d {
+    if (_dimmed == d) return;
+    _dimmed = d;
+    [self setNeedsDisplay:YES];
+}
+- (void)setWindowBackdropPaused:(BOOL)paused {
+    NSView *cv = self.window.contentView;
+    if (![cv isKindOfClass:[NSVisualEffectView class]]) return;
+    NSVisualEffectView *vev = (NSVisualEffectView *)cv;
+    if (paused || [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency) {
+        vev.state = NSVisualEffectStateInactive;
+    } else {
+        vev.state = NSVisualEffectStateFollowsWindowActiveState;
+    }
+}
 - (void)updateFromEvent:(NSEvent *)e {
     if (self.dimmed) return;
     NSPoint pt = [self convertPoint:e.locationInWindow fromView:nil];
     CGFloat pad = 10.0, trackH = self.bounds.size.height - 2.0 * pad;
     double norm = fmax(0.0, fmin(1.0, (pt.y - pad) / trackH));
     double raw = self.minVal + norm * (self.maxVal - self.minVal);
-    self.val = round(raw * 2.0) * 0.5;
+    double snapped = round(raw * 2.0) * 0.5;
+    if (fabs(snapped - _val) < 1e-6) return;
+    self.val = snapped;
     if (self.target && self.action) [NSApp sendAction:self.action to:self.target from:self];
 }
 - (void)mouseDown:(NSEvent *)e {
@@ -825,9 +846,11 @@ static AudioDeviceID findShengDevice(void) {
         if (self.target && self.action) [NSApp sendAction:self.action to:self.target from:self];
         return;
     }
+    [self setWindowBackdropPaused:YES];
     [self updateFromEvent:e];
 }
 - (void)mouseDragged:(NSEvent *)e { [self updateFromEvent:e]; }
+- (void)mouseUp:(NSEvent *)e { (void)e; [self setWindowBackdropPaused:NO]; }
 - (void)drawRect:(NSRect)dirtyRect {
     (void)dirtyRect;
     NSRect b = self.bounds;
@@ -894,8 +917,27 @@ static AudioDeviceID findShengDevice(void) {
 @property (assign) BOOL dimmed;
 @end
 @implementation PadHorizSlider
-- (void)setVal:(double)v { _val = fmax(_minVal, fmin(_maxVal, v)); [self setNeedsDisplay:YES]; }
-- (void)setDimmed:(BOOL)d { _dimmed = d; [self setNeedsDisplay:YES]; }
+- (void)setVal:(double)v {
+    double clamped = fmax(_minVal, fmin(_maxVal, v));
+    if (fabs(clamped - _val) < 1e-6) return;
+    _val = clamped;
+    [self setNeedsDisplay:YES];
+}
+- (void)setDimmed:(BOOL)d {
+    if (_dimmed == d) return;
+    _dimmed = d;
+    [self setNeedsDisplay:YES];
+}
+- (void)setWindowBackdropPaused:(BOOL)paused {
+    NSView *cv = self.window.contentView;
+    if (![cv isKindOfClass:[NSVisualEffectView class]]) return;
+    NSVisualEffectView *vev = (NSVisualEffectView *)cv;
+    if (paused || [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency) {
+        vev.state = NSVisualEffectStateInactive;
+    } else {
+        vev.state = NSVisualEffectStateFollowsWindowActiveState;
+    }
+}
 - (void)updateFromEvent:(NSEvent *)e {
     if (self.dimmed) return;
     NSPoint pt = [self convertPoint:e.locationInWindow fromView:nil];
@@ -903,6 +945,7 @@ static AudioDeviceID findShengDevice(void) {
     double norm = fmax(0.0, fmin(1.0, (pt.x - pad) / tw));
     double raw = self.minVal + norm * (self.maxVal - self.minVal);
     if (self.step > 0.0) raw = round(raw / self.step) * self.step;
+    if (fabs(raw - _val) < 1e-6) return;
     self.val = raw;
     if (self.target && self.action) [NSApp sendAction:self.action to:self.target from:self];
 }
@@ -913,9 +956,11 @@ static AudioDeviceID findShengDevice(void) {
         if (self.target && self.action) [NSApp sendAction:self.action to:self.target from:self];
         return;
     }
+    [self setWindowBackdropPaused:YES];
     [self updateFromEvent:e];
 }
 - (void)mouseDragged:(NSEvent *)e { [self updateFromEvent:e]; }
+- (void)mouseUp:(NSEvent *)e { (void)e; [self setWindowBackdropPaused:NO]; }
 - (void)drawRect:(NSRect)dirtyRect {
     (void)dirtyRect;
     NSRect b = self.bounds;
@@ -1439,6 +1484,12 @@ static void stopPointerHidObserver(void) {
 @property (strong) NSStatusItem *statusItem;
 @property (strong) PadStatusTouchView *statusTouchView;
 @property (strong) NSWindow *window;
+@property (strong) NSVisualEffectView *rootEffectView;
+@property (strong) NSVisualEffectView *widgetEffectView;
+@property (assign) BOOL mainWindowMoving;
+@property (assign) BOOL widgetPanelMoving;
+@property (assign) uint64_t mainMoveSeq;
+@property (assign) uint64_t widgetMoveSeq;
 @property (strong) NSTimer *hwTimer;
 @property (strong) NSTimer *audioTimer;
 @property (strong) id widgetOutsideMonitor;
@@ -1550,6 +1601,8 @@ static void stopPointerHidObserver(void) {
 @property (assign) CGDirectDisplayID knownRealExternalID;
 @property (assign) BOOL hideBuiltinFailed;
 @property (assign) NSTimeInterval externalFirstSeenAt;
+@property (assign) BOOL restoreRetryPending;
+@property (assign) NSInteger restoreRetryCount;
 
 - (void)syncExternalClamshell;
 - (void)refreshHardware;
@@ -2162,6 +2215,7 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
     NSNotificationCenter *wnc = [NSWorkspace sharedWorkspace].notificationCenter;
     [wnc addObserver:self selector:@selector(onWorkspaceAppChanged:) name:NSWorkspaceDidLaunchApplicationNotification object:nil];
     [wnc addObserver:self selector:@selector(onWorkspaceAppChanged:) name:NSWorkspaceDidTerminateApplicationNotification object:nil];
+    [wnc addObserver:self selector:@selector(syncBackdropStates) name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
 
     NSRect winFrame = NSMakeRect(0, 0, 880, 936);
     self.window = [[NSWindow alloc] initWithContentRect:winFrame
@@ -2179,15 +2233,18 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
     NSVisualEffectView *rootBg = [[NSVisualEffectView alloc] initWithFrame:winFrame];
     rootBg.material = NSVisualEffectMaterialHUDWindow;
     rootBg.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    rootBg.state = NSVisualEffectStateActive;
+    rootBg.state = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency
+        ? NSVisualEffectStateInactive
+        : NSVisualEffectStateFollowsWindowActiveState;
+    self.rootEffectView = rootBg;
     self.window.contentView = rootBg;
 
-    // Left Translucent Sidebar (210 px)
+    // Left Translucent Sidebar (210 px) — lightweight tinted NSView instead of a nested second
+    // BehindWindow NSVisualEffectView, avoiding redundant CABackdropLayer blur passes during drags.
     CGFloat sideW = 210.0;
-    NSVisualEffectView *sidebar = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, sideW, winFrame.size.height)];
-    sidebar.material = NSVisualEffectMaterialSidebar;
-    sidebar.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    sidebar.state = NSVisualEffectStateActive;
+    NSView *sidebar = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, sideW, winFrame.size.height)];
+    sidebar.wantsLayer = YES;
+    sidebar.layer.backgroundColor = [[NSColor controlBackgroundColor] colorWithAlphaComponent:0.24].CGColor;
     [rootBg addSubview:sidebar];
 
     NSBox *sep = [[NSBox alloc] initWithFrame:NSMakeRect(sideW, 0, 1, winFrame.size.height)];
@@ -2359,7 +2416,7 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
 }
 
 - (void)pollAudioStatus {
-    if (!self.window.isVisible || self.activePage != 1) return;
+    if (!self.window.isVisible || self.activePage != 1 || self.mainWindowMoving) return;
     if (_audioDevId == kAudioObjectUnknown) _audioDevId = findShengDevice();
     if (_audioDevId == kAudioObjectUnknown) { self.audioStatusBadge.stringValue = @"⚠️ 未检测到内建 6 扬声器驱动"; self.audioPeakMeter.progress = 0.0; return; }
     AudioObjectPropertyAddress addr = { PAD_AUDIO_PROP_STATUS, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
@@ -2429,12 +2486,15 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
     NSVisualEffectView *bg = [[NSVisualEffectView alloc] initWithFrame:frame];
     bg.material = NSVisualEffectMaterialHUDWindow;
     bg.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    bg.state = NSVisualEffectStateActive;
+    bg.state = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency
+        ? NSVisualEffectStateInactive
+        : NSVisualEffectStateFollowsWindowActiveState;
     bg.wantsLayer = YES;
     bg.layer.cornerRadius = 18.0;
     bg.layer.masksToBounds = YES;
     bg.layer.borderWidth = 1.0;
     bg.layer.borderColor = [[NSColor whiteColor] colorWithAlphaComponent:0.18].CGColor;
+    self.widgetEffectView = bg;
     panel.contentView = bg;
 
     // Header (y = 414..458)
@@ -2637,11 +2697,7 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
 }
 
 - (void)windowDidMove:(NSNotification *)n {
-    if (n.object == self.widgetPanel && self.widgetPinned) {
-        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-        [ud setDouble:self.widgetPanel.frame.origin.x forKey:@"WidgetPosX"];
-        [ud setDouble:self.widgetPanel.frame.origin.y forKey:@"WidgetPosY"];
-    }
+    [self noteWindowMotion:(NSWindow *)n.object];
 }
 
 - (void)onWidgetPinToggle:(id)s {
@@ -3167,6 +3223,50 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
 }
 - (void)hideWindow:(id)s   { (void)s; [self.window orderOut:nil]; [self syncTimersForVisibility]; }
 - (void)quitApp:(id)s      { (void)s; [NSApp terminate:nil]; }
+- (void)syncBackdropStates {
+    BOOL reduce = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency;
+    if (self.rootEffectView) {
+        self.rootEffectView.state = (reduce || self.mainWindowMoving)
+            ? NSVisualEffectStateInactive
+            : NSVisualEffectStateFollowsWindowActiveState;
+    }
+    if (self.widgetEffectView) {
+        self.widgetEffectView.state = (reduce || self.widgetPanelMoving)
+            ? NSVisualEffectStateInactive
+            : NSVisualEffectStateFollowsWindowActiveState;
+    }
+}
+- (void)noteWindowMotion:(NSWindow *)win {
+    if (win == self.window) {
+        self.mainWindowMoving = YES;
+        uint64_t seq = ++self.mainMoveSeq;
+        [self syncBackdropStates];
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(180 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+            typeof(self) s = weakSelf;
+            if (!s || s.mainMoveSeq != seq) return;
+            s.mainWindowMoving = NO;
+            [s syncBackdropStates];
+        });
+    } else if (win == self.widgetPanel) {
+        self.widgetPanelMoving = YES;
+        uint64_t seq = ++self.widgetMoveSeq;
+        [self syncBackdropStates];
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(180 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+            typeof(self) s = weakSelf;
+            if (!s || s.widgetMoveSeq != seq) return;
+            s.widgetPanelMoving = NO;
+            if (s.widgetPinned && s.widgetPanel) {
+                NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+                [ud setDouble:s.widgetPanel.frame.origin.x forKey:@"WidgetPosX"];
+                [ud setDouble:s.widgetPanel.frame.origin.y forKey:@"WidgetPosY"];
+            }
+            [s syncBackdropStates];
+        });
+    }
+}
+- (void)windowWillMove:(NSNotification *)n { [self noteWindowMotion:(NSWindow *)n.object]; }
 - (BOOL)windowShouldClose:(NSWindow *)s { (void)s; [self.window orderOut:nil]; [self syncTimersForVisibility]; return NO; }
 - (void)windowDidMiniaturize:(NSNotification *)n { (void)n; [self syncTimersForVisibility]; }
 - (void)windowDidDeminiaturize:(NSNotification *)n { (void)n; [self syncTimersForVisibility]; [self refreshHardware]; }
@@ -3230,12 +3330,28 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
     if (!knownStill) self.knownRealExternalID = 0;
     if (!wantHide || realExt == 0) {
         self.externalFirstSeenAt = 0;
-        if (!displayIsActuallyActive(builtinID) || self.hiddenBuiltinID != 0) {
+        BOOL builtinAsleep = (builtinID != 0 && CGDisplayIsAsleep(builtinID) != 0);
+        BOOL needRestore = (self.hiddenBuiltinID != 0) || (!builtinAsleep && !displayIsActuallyActive(builtinID));
+        if (needRestore) {
             [self restoreBuiltinID:builtinID];
-            if (!displayIsActuallyActive(builtinID)) {
-                int delays[3] = {250, 700, 1500};
-                for (int k = 0; k < 3; ++k) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delays[k] * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{ [self syncExternalClamshell]; });
+            if (displayIsActuallyActive(builtinID)) {
+                self.restoreRetryCount = 0;
+                self.restoreRetryPending = NO;
+            } else if (!builtinAsleep && !self.restoreRetryPending && self.restoreRetryCount < 3) {
+                static const int delays[3] = {250, 700, 1500};
+                int delayMs = delays[self.restoreRetryCount];
+                self.restoreRetryCount++;
+                self.restoreRetryPending = YES;
+                __weak typeof(self) weakSelf = self;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delayMs * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+                    typeof(self) s = weakSelf;
+                    if (!s) return;
+                    s.restoreRetryPending = NO;
+                    [s syncExternalClamshell];
+                });
             }
+        } else {
+            self.restoreRetryCount = 0;
         }
         return;
     }
@@ -3400,7 +3516,7 @@ static void displayReconfigCallback(CGDirectDisplayID d, CGDisplayChangeSummaryF
     }
 
     // Skip hidden window layout/disk/UI redraws to minimize idle CPU & WindowServer wakeups!
-    if (!self.window.isVisible || self.activePage != 0) return;
+    if (!self.window.isVisible || self.activePage != 0 || self.mainWindowMoving) return;
 
     double cpuPct = readCpuUsagePercent(), usedGB = 0, totalGB = 0;
     readMemoryGB(&usedGB, &totalGB);

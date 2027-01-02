@@ -70,6 +70,9 @@ static AudioDeviceID findShengDevice(void) {
 
 @interface PadAudioController : NSObject <NSApplicationDelegate, NSWindowDelegate> {
     NSWindow *_window;
+    NSVisualEffectView *_bgView;
+    BOOL _windowMoving;
+    uint64_t _moveSeq;
     PadAudioConfig _cfg;
     AudioDeviceID _devId;
 
@@ -326,7 +329,10 @@ static AudioDeviceID findShengDevice(void) {
     NSVisualEffectView *bg = [[NSVisualEffectView alloc] initWithFrame:frame];
     bg.blendingMode = NSVisualEffectBlendingModeBehindWindow;
     bg.material = NSVisualEffectMaterialUnderWindowBackground;
-    bg.state = NSVisualEffectStateActive;
+    bg.state = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency
+        ? NSVisualEffectStateInactive
+        : NSVisualEffectStateFollowsWindowActiveState;
+    _bgView = bg;
     _window.contentView = bg;
 
     // Header
@@ -490,8 +496,36 @@ static AudioDeviceID findShengDevice(void) {
     [bg addSubview:_footerHint];
 }
 
+- (void)syncBackdropState {
+    if (!_bgView) return;
+    BOOL reduce = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency;
+    _bgView.state = (reduce || _windowMoving)
+        ? NSVisualEffectStateInactive
+        : NSVisualEffectStateFollowsWindowActiveState;
+}
+
+- (void)noteWindowMotion {
+    _windowMoving = YES;
+    uint64_t seq = ++_moveSeq;
+    [self syncBackdropState];
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(180 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+        typeof(self) s = weakSelf;
+        if (!s || s->_moveSeq != seq) return;
+        s->_windowMoving = NO;
+        [s syncBackdropState];
+    });
+}
+
+- (void)windowWillMove:(NSNotification *)note { (void)note; [self noteWindowMotion]; }
+- (void)windowDidMove:(NSNotification *)note  { (void)note; [self noteWindowMotion]; }
+
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     (void)note;
+    [[NSWorkspace sharedWorkspace].notificationCenter addObserver:self
+                                                         selector:@selector(syncBackdropState)
+                                                             name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+                                                           object:nil];
     [self loadInitialConfig];
     [self buildUI];
     [self syncUIFromConfig];

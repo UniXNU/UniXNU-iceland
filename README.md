@@ -7,7 +7,13 @@
 ---
 
 ## 简体中文
-
+> [!IMPORTANT]
+> **架构迁移公告**：本项目目前已迁移至 **YouNiXNU 新架构**（14 个独立组件化板级驱动、`IcelandWifi` 全源码编译 125 个 `Ath12kWifi` 对象，并包含 Safari `WebKit.GPU` 卡死修复、QQ/ANGLE 渲染修复与 Chrome 159 WebGL 修复）。
+>
+> - **新架构开源仓库（零二进制，不含 Apple 账户 / iCloud / Apple Music 在线联网组件）**：https://github.com/zhangxucheng018/YouNiXNU-iceland-public
+> - **安装与构建教程**：https://github.com/zhangxucheng018/YouNiXNU-iceland-public/blob/main/INSTALL.md
+>
+> 本仓库（`UniXNU-iceland`）保留为旧版 Format 2 历史归档与参考。
 **一加平板 3 Pro（OnePlus Pad 3 Pro，`OPD2513` / `OP6547L1`）** 的纯源码 UniXNU Format 2 设备仓库，硬件平台为高通 **SM8850P（第五代骁龙 8 至尊版 / Snapdragon 8 Elite Gen 5）**、16 GB LPDDR5X 内存（配合 `uefi-iceland` 完整内存映射与 `vm16k` 补丁，macOS 可用约 `15 GiB`）、13.2 英寸 3392×2400 **60 / 90 / 120 / 144 Hz** 双 DSI 屏幕、UFS 4.1 与 Adreno 840 GPU，目标系统为 **macOS 27.3（`26C5035r`，`arm64e`）**。
 
 > **严格零二进制规范**：本仓库**仅包含源码、设备树、内核补丁、ABI 元数据 JSON、构建脚本、配套工具源码与纯文本启动日志**。任何闭源固件（`.bin`/`.fw`/`.mbn`/`.tlv`/`.img`）、IPSW/DMG/AEA 镜像、kernelcache、Mach-O/ELF 二进制或编译产物均**不会**进入 Git 工作区或提交历史。
@@ -174,7 +180,13 @@ bash tools/PadAudio/build.sh
 ---
 
 ## English
-
+> [!IMPORTANT]
+> **Migration Notice**: This project has migrated to the **YouNiXNU** architecture (14 standalone board-driver components, from-source build for all 125 `Ath12kWifi` objects, plus Safari `WebKit.GPU` deadlock fix, QQ/ANGLE rendering fix, and Chrome 159 WebGL fix).
+>
+> - **New open-source repository (zero binaries; no Apple ID / iCloud / Apple Music online services)**: https://github.com/zhangxucheng018/YouNiXNU-iceland-public
+> - **Installation & build guide**: https://github.com/zhangxucheng018/YouNiXNU-iceland-public/blob/main/INSTALL.md
+>
+> This repository (`UniXNU-iceland`) is kept as the legacy Format 2 archive and reference.
 Source-only UniXNU Format 2 device repository for **OnePlus Pad 3 Pro** (`OPD2513` / `OP6547L1`, Qualcomm **SM8850P / Snapdragon 8 Elite Gen 5**, 16 GB LPDDR5X RAM with ~`15 GiB` usable in macOS via `uefi-iceland` full memory map and `vm16k`, 3392×2400 **60 / 90 / 120 / 144 Hz** dual-DSI panel, UFS 4.1, Adreno 840), targeting **macOS 27.3 (`26C5035r`, `arm64e`)**.
 
 > **Zero-Binaries Policy**: This repository contains **source code, device trees, kernel patches, ABI metadata JSON, build scripts, companion tool sources, and plain-text logs only**. No proprietary firmware blobs (`.bin`/`.fw`/`.mbn`/`.tlv`/`.img`), IPSW/DMG/AEA files, kernelcaches, Mach-O/ELF binaries, or compiled archives are stored in Git or Git history.

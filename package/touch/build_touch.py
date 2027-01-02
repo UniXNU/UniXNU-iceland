@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
 
@@ -31,6 +32,40 @@ def with_pogo_reports(source, require):
             bool pogo = (mode == 3 || mode == 4);
             size = pogo ? sizeof(pogoDescriptor) : sizeof(descriptor);
             memcpy(combined, pogo ? pogoDescriptor : descriptor, size);""")
+
+
+def stage_hid_headers(tree, touch_dir, hid_inc, require):
+    iohid_src = (tree / 'refer/IOHIDFamily').resolve()
+    require((iohid_src / 'IOHIDFamily/IOHIDDevice.h').is_file(), f'Missing IOHIDFamily at {iohid_src}')
+    for src_sub, dst_sub in (
+        (iohid_src / 'IOHIDFamily', 'IOKit/hid'),
+        (iohid_src / 'IOHIDSystem/IOKit/hidsystem', 'IOKit/hidsystem'),
+    ):
+        dst = hid_inc / dst_sub
+        dst.mkdir(parents=True, exist_ok=True)
+        for h in sorted(src_sub.glob('*.h')):
+            shutil.copyfile(h, dst / h.name)
+    macos_sdk_env = os.environ.get('ICELAND_MACOS_SDK')
+    macos_sdk = Path(macos_sdk_env) if macos_sdk_env else (Path.home() / 'droidvm-build/macos/toolchains/sdks/MacOSX26.1.sdk')
+    macos_sdk_kernel_hdr = macos_sdk / 'System/Library/Frameworks/Kernel.framework/Versions/A/Headers'
+    gfx_hdr = macos_sdk_kernel_hdr / 'IOKit/graphics/IOGraphicsTypes.h'
+    if gfx_hdr.is_file():
+        gfx_dst = hid_inc / 'IOKit/graphics'
+        gfx_dst.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(gfx_hdr, gfx_dst / gfx_hdr.name)
+
+    sdk_kernel_hdr = macos_sdk_kernel_hdr if macos_sdk_kernel_hdr.is_dir() else (tree / '.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers')
+    sdk_usr_hdr = tree / '.cache/fakeroot/usr/include'
+    return (
+        '-DNATIVE_HID_SOURCE_API=1',
+        '-I', str(hid_inc),
+        '-I', str(touch_dir),
+        '-idirafter', str(sdk_kernel_hdr),
+        '-idirafter', str(sdk_usr_hdr),
+        '-Wno-deprecated-enum-enum-conversion',
+        # Keep the temporary directory name out of debug info and __FILE__.
+        f"-ffile-prefix-map={hid_inc}={hid_inc.parent / 'include'}",
+    )
 
 
 def build_touch_objects(
@@ -103,47 +138,17 @@ def build_touch_objects(
     hid_slots = [(int(t, 16), int(d, 16)) for t, d in hid_abi['slots']]
     hid_pure = {i for i, (t, _) in enumerate(hid_slots) if t == pure_target}
 
-    iohid_src = (tree / 'refer/IOHIDFamily').resolve()
-    require((iohid_src / 'IOHIDFamily/IOHIDDevice.h').is_file(), f'Missing IOHIDFamily at {iohid_src}')
-    hid_inc = touch_out / 'include'
-    for src_sub, dst_sub in (
-        (iohid_src / 'IOHIDFamily', 'IOKit/hid'),
-        (iohid_src / 'IOHIDSystem/IOKit/hidsystem', 'IOKit/hidsystem'),
-    ):
-        dst = hid_inc / dst_sub
-        dst.mkdir(parents=True, exist_ok=True)
-        for h in sorted(src_sub.glob('*.h')):
-            target_h = dst / h.name
-            if not target_h.exists():
-                shutil.copyfile(h, target_h)
-    macos_sdk_env = os.environ.get('ICELAND_MACOS_SDK')
-    macos_sdk = Path(macos_sdk_env) if macos_sdk_env else (Path.home() / 'droidvm-build/macos/toolchains/sdks/MacOSX26.1.sdk')
-    macos_sdk_kernel_hdr = macos_sdk / 'System/Library/Frameworks/Kernel.framework/Versions/A/Headers'
-    gfx_hdr = macos_sdk_kernel_hdr / 'IOKit/graphics/IOGraphicsTypes.h'
-    if gfx_hdr.is_file():
-        gfx_dst = hid_inc / 'IOKit/graphics'
-        gfx_dst.mkdir(parents=True, exist_ok=True)
-        if not (gfx_dst / 'IOGraphicsTypes.h').exists():
-            shutil.copyfile(gfx_hdr, gfx_dst / 'IOGraphicsTypes.h')
-
-    sdk_kernel_hdr = macos_sdk_kernel_hdr if macos_sdk_kernel_hdr.is_dir() else (tree / '.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/Headers')
-    sdk_usr_hdr = tree / '.cache/fakeroot/usr/include'
-    hid_cflags = (
-        '-DNATIVE_HID_SOURCE_API=1',
-        '-I', str(hid_inc),
-        '-I', str(touch_dir),
-        '-idirafter', str(sdk_kernel_hdr),
-        '-idirafter', str(sdk_usr_hdr),
-        '-Wno-deprecated-enum-enum-conversion',
-    )
     hid_obj = touch_out / 'NativeHidInput.o'
     # Preserve the filename for __GLOBAL__sub_I_NativeHidInput.cpp.
     generated = touch_out / sheng_hid.name
     generated.write_text(with_pogo_reports(sheng_hid.read_text(), require))
-    compile_cpp(generated, hid_obj, hid_cflags + ('-I', str(sheng_hid.parent)))
     mtp_obj = touch_out / 'IcelandMtpDevice.o'
-    compile_cpp(touch_dir / 'IcelandMtpDevice.cpp', mtp_obj, hid_cflags)
-    compile_cpp(touch_dir / 'IcelandHidProbe.cpp', hid_probe_o, inc_flags + hid_cflags)
+    # Never search a previous build's copies after a feed or SDK change.
+    with tempfile.TemporaryDirectory(dir=touch_out, prefix='hid-') as tmp:
+        hid_cflags = stage_hid_headers(tree, touch_dir, Path(tmp), require)
+        compile_cpp(generated, hid_obj, hid_cflags + ('-I', str(sheng_hid.parent)))
+        compile_cpp(touch_dir / 'IcelandMtpDevice.cpp', mtp_obj, hid_cflags)
+        compile_cpp(touch_dir / 'IcelandHidProbe.cpp', hid_probe_o, inc_flags + hid_cflags)
 
     hid_bindings = {n: int(v, 16) + slide for n, v in hid_abi['bindings'].items()}
     by_div = {}

@@ -697,12 +697,14 @@ extern "C" volatile uint32_t native_ufs_dpu_state = 0;
         compile_c=compile_c, compile_cpp=compile_cpp, make_late=make_late, require=require,
     )
 
-    # 6l. OPD2513 SM8850P Camera (SC820CS/SC1320CS + CAMSS + IcelandCamera IOKit Service)
+    # 6l. OPD2513 SM8850P Front Camera (SC820CS + CAMSS + Virtual UVC 1.1)
     sys.path.insert(0, str(pkg / 'camera'))
     from build_camera import build_camera_objects
     camera_objs = build_camera_objects(
-        tree=tree, pkg=pkg, out=out, objcopy=objcopy,
-        compile_cpp=compile_cpp, make_late=make_late, require=require, run=run,
+        tree=tree, pkg=pkg, out=out, slide=slide, abi_sha=abi['kernelcache_sha256'],
+        objcopy=objcopy, compile_cpp=compile_cpp, assemble=assemble, make_late=make_late,
+        object_symbols=object_symbols, object_vtable=object_vtable, discriminator=discriminator,
+        require=require, run=run,
     )
 
     # 7. Archive into libNativeLegacyDisplay.late.a + emit build-report.json

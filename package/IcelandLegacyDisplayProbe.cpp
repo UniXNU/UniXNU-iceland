@@ -566,6 +566,7 @@ extern void iceland_pogo_probe(void);
 extern void iceland_power_probe(void);
 extern void iceland_video_probe(void);
 extern void iceland_camera_init(void);
+extern void iceland_camera_uvc_probe(void);
 
 extern volatile uint32_t native_legacy_swapstat[16];
 extern volatile uint32_t native_legacy_formats[10];
@@ -809,8 +810,9 @@ void native_legacy_display_late_probe(void) {
     iceland_power_probe();
     // 11. Native SM8850P Iris VPU 4.0 Hardware Video Decode + AppleVideoToolboxParavirtualizationDriver (icevideo=1).
     iceland_video_probe();
-    // 12. Native SM8850P Camera Subsystem (SC820CS/SC1320CS + CAMSS + IcelandCamera IOKit service, default icecam=5).
+    // 12. Native SM8850P Front Camera (SC820CS + CAMSS + Virtual UVC 1.1 webcam, default icecam=5).
     iceland_camera_init();
+    iceland_camera_uvc_probe();
 
     IOService *display = pendingLegacyDisplay;
     if (!display) { native_legacy_display_checkpoint(); return; }

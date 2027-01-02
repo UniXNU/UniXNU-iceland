@@ -83,6 +83,16 @@ def helper(name, path):
     return module
 
 
+def stage_storage_headers(storage: Path, storage_hdrs: Path):
+    headers = sorted(storage.glob('*.h'))
+    storage_hdrs.mkdir(parents=True, exist_ok=True)
+    stale = {h.name for h in storage_hdrs.glob('*.h')} - {h.name for h in headers}
+    if stale:
+        raise SystemExit(f"Stale storage headers in {storage_hdrs}: {', '.join(sorted(stale))}")
+    for h in headers:
+        shutil.copyfile(h, storage_hdrs / h.name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tree', type=Path, default=Path.cwd())
@@ -105,10 +115,7 @@ def main():
 
     # Prepare IOStorageFamily public headers + Linux TargetConditionals.h
     headers_inc = out / 'headers/include'
-    storage_hdrs = headers_inc / 'IOKit/storage'
-    storage_hdrs.mkdir(parents=True, exist_ok=True)
-    for h in sorted(storage.glob('*.h')):
-        shutil.copyfile(h, storage_hdrs / h.name)
+    stage_storage_headers(storage, headers_inc / 'IOKit/storage')
     tc_src = tree / '.cache/fakeroot/usr/include/TargetConditionals.h'
     if not tc_src.is_file():
         tc_src = unixnu_scripts / 'linux/TargetConditionals.h'

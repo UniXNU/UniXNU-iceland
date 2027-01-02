@@ -7,6 +7,7 @@
 ---
 
 ## 简体中文
+
 > [!IMPORTANT]
 > **架构迁移公告**：本项目目前已迁移至 **YouNiXNU 新架构**（14 个独立组件化板级驱动、`IcelandWifi` 全源码编译 125 个 `Ath12kWifi` 对象，并包含 Safari `WebKit.GPU` 卡死修复、QQ/ANGLE 渲染修复与 Chrome 159 WebGL 修复）。
 >
@@ -180,6 +181,7 @@ bash tools/PadAudio/build.sh
 ---
 
 ## English
+
 > [!IMPORTANT]
 > **Migration Notice**: This project has migrated to the **YouNiXNU** architecture (14 standalone board-driver components, from-source build for all 125 `Ath12kWifi` objects, plus Safari `WebKit.GPU` deadlock fix, QQ/ANGLE rendering fix, and Chrome 159 WebGL fix).
 >

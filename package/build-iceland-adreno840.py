@@ -308,6 +308,9 @@ def main():
     for src in cpp_sources:
         dst = objs_dir / (src.stem + '.o')
         extra = ('-include', str(a840_dir / 'NativeAdrenoGpuContext.h')) if src.name == 'NativeAdrenoPublish.cpp' else ()
+        # The original Adreno740 header predates the idle-ring restore API.
+        if src.name == 'NativeAdrenoRing.cpp' and 'restorePreemptState' not in (adreno_dir / 'NativeAdrenoRing.h').read_text():
+            extra = ('-DICELAND_LEGACY_ADRENO_RING',)
         compile_cpp(src, dst, extra)
         objects.append(dst)
 
